@@ -1,0 +1,24 @@
+title = "April exams"
+first_day = 2027-04-12
+last_day = 2027-04-23
+saturdays = false
+days_off = [2027-04-19]
+
+sessions = [
+  { start = 09:00:00, minutes = 180 },
+  { start = 14:00:00, minutes = 180 },
+]
+
+[[rules]]
+course = "GEN201"                      # the big one early, so that there's time to mark it
+on = [2027-04-12, 2027-04-13]
+
+[[rules]]
+lecturer = "A. Wafula"                 # away at a conference
+not_on = [2027-04-15, 2027-04-16]
+
+[[rules]]
+before = ["SD203", "SD204"]            # the written part before the practical
+
+[[rules]]
+together = ["BC301", "BC104"]          # half of the questions are the same

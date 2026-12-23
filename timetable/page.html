@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exams</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; --page: #f7f8fa; --card: #fff; --ink: #191c22; --quiet: #5f6570; --line: #dfe2e8; --edge: #a7adb8; --main: #6b3fa0; --mine: #efe6fa; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --page: #0f1114; --card: #191c21; --ink: #eceef2; --quiet: #9ca3af; --line: #2c3037; --edge: #596070; --main: #7d4fb5; --mine: #33254a; --bad: #f08a83; } }
+* { box-sizing: border-box; } body { margin: 0 auto; max-width: 72rem; padding: 1.2rem 1rem 3rem; font: 15px/1.5 system-ui, sans-serif; background: var(--page); color: var(--ink); }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; } h2 { font-size: 1.05rem; margin: 0 0 .5rem; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; margin: 0 0 .9rem; }
+input, button { font: inherit; color: inherit; background: var(--page); border: 1px solid var(--edge); border-radius: 8px; padding: .45rem .7rem; } input { width: 100%; max-width: 26rem; } button { cursor: pointer; } button.main { background: var(--main); border-color: var(--main); color: #fff; } :focus-visible { outline: 3px solid var(--main); outline-offset: 1px; }
+#found { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 0; } #found button { padding: .25rem .6rem; text-align: left; } .quiet { color: var(--quiet); font-size: .9rem; } .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+#mine { list-style: none; margin: .8rem 0 0; padding: 0; } #mine li { display: grid; grid-template-columns: 9.5rem 1fr auto; gap: 0 1rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); } #mine li button { padding: .15rem .6rem; } .soon { color: var(--bad); font-size: .9rem; }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .9rem; } .day { margin: 0; padding: .8rem 1rem; } .day h3 { margin: .7rem 0 .2rem; font-size: .9rem; font-weight: 400; color: var(--quiet); } .exam { padding: .25rem .45rem; margin: 0 -.45rem; border-radius: 6px; } .exam.on { background: var(--mine); }
+@media (max-width: 560px) { #mine li { grid-template-columns: 1fr auto; } #mine li > :first-child { grid-column: 1 / 3; } }
+@media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div class="card noprint"><label for="find"><h2>Your exams</h2></label><input id="find" autocomplete="off" placeholder="Find a course by its code or name"><div id="found"></div><ul id="mine"></ul><div class="buttons" id="after" hidden><button class="main" id="save">Save to my calendar</button><button id="print">Print</button><span class="quiet" style="align-self:center">The address of this page now holds your choice. Keep it, or send it to a classmate.</span></div></div>
+<div class="days" id="days"></div>
+<script>
+const D = /*data*/null;
+const $ = id => document.getElementById(id), el = (tag, p = {}, ...c) => { const e = Object.assign(document.createElement(tag), p); e.append(...c); return e; };
+const exams = new Map(D.exams.map(e => [e.code, e]));
+const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const parts = t => { const [y, m, d] = t.slice(0, 10).split('-').map(Number); return { name: NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()], d, m: MONTHS[m - 1], time: t.slice(11) }; };
+const plus = (t, minutes) => { const [h, m] = t.slice(11).split(':').map(Number), n = h * 60 + m + minutes; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
+let mine = decodeURIComponent(location.hash.slice(1)).split(',').filter(c => exams.has(c));
+$('title').textContent = document.title = D.title;
+
+function draw() {
+  history.replaceState(null, '', mine.length ? '#' + mine.map(encodeURIComponent).join(',') : location.pathname + location.search);
+  const days = Map.groupBy(D.slots, s => s.slice(0, 10));
+  $('days').replaceChildren(...[...days].map(([day, slots]) => {
+    const { name, d, m } = parts(day);
+    return el('section', { className: 'card day' }, el('h2', {}, `${name} ${d} ${m}`), ...slots.flatMap(s => {
+      const own = D.exams.filter(e => e.start === s);
+      return own.length ? [el('h3', {}, s.slice(11)), ...own.map(e => el('div', { className: `exam ${mine.includes(e.code) ? 'on' : ''}` }, el('b', {}, e.code), ` ${e.title}`, el('div', { className: 'quiet' }, `until ${plus(e.start, e.minutes)}, ${e.rooms.join(' and ')}`)))] : [];
+    }));
+  }));
+  const list = mine.map(c => exams.get(c)).sort((a, b) => a.start.localeCompare(b.start));
+  $('mine').replaceChildren(...list.map((e, i) => {
+    const { name, d, m, time } = parts(e.start), last = list[i - 1];
+    const soon = last?.start === e.start ? 'At the same time as the one above. Tell the exams office.' : last && last.start.slice(0, 10) === e.start.slice(0, 10) ? 'The same day as the one above' : '';
+    return el('li', {}, el('span', {}, `${name.slice(0, 3)} ${d} ${m}, ${time}`), el('span', {}, el('b', {}, e.code), ` ${e.title}`, el('div', { className: 'quiet' }, `until ${plus(e.start, e.minutes)}, ${e.rooms.join(' or ')}`), ...(soon ? [el('div', { className: 'soon' }, soon)] : [])),
+      el('button', { ariaLabel: `Remove ${e.code}`, onclick: () => { mine = mine.filter(c => c !== e.code); draw(); } }, 'Remove'));
+  }));
+  $('after').hidden = !mine.length;
+  find();
+}
+function find() {
+  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? D.exams.filter(e => !mine.includes(e.code) && words.every(w => `${e.code} ${e.title}`.toLowerCase().includes(w))).slice(0, 12) : [];
+  $('found').replaceChildren(...(words.length && !hits.length ? [el('span', { className: 'quiet' }, 'No such course, or you have it already.')] : hits.map(e => el('button', { onclick: () => { mine.push(e.code); $('find').value = ''; draw(); $('find').focus(); } }, `${e.code} ${e.title}`))));
+}
+$('find').oninput = find;
+$('find').onkeydown = e => { if (e.key === 'Enter') $('found').querySelector('button')?.click(); };
+$('print').onclick = () => print();
+$('save').onclick = () => {
+  const clean = t => t.replace(/[\\;,]/g, x => '\\' + x), flat = t => t.replace(/[-:]/g, '') + '00';
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//exam-timetable//EN', ...mine.map(c => exams.get(c)).flatMap(e => ['BEGIN:VEVENT', `UID:${e.code}-${e.start.slice(0, 10)}@exam-timetable`, `DTSTAMP:${flat(D.slots[0])}Z`, `DTSTART:${flat(e.start)}`, `DTEND:${flat(e.start.slice(0, 11) + plus(e.start, e.minutes))}`, `SUMMARY:${clean(`Exam ${e.code} ${e.title}`)}`, `LOCATION:${clean(e.rooms.join(' or '))}`, 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n');
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), download: 'exams.ics' });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+onhashchange = () => { mine = decodeURIComponent(location.hash.slice(1)).split(',').filter(c => exams.has(c)); draw(); };
+draw();
+</script>
+</body>
+</html>
